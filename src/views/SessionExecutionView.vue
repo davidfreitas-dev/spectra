@@ -28,7 +28,7 @@ const preferencesStore = usePreferencesStore()
 const tourStore = useTourStore()
 const authStore = useAuthStore()
 const { requestWakeLock, releaseWakeLock } = useWakeLock()
-const { playTimerComplete, playSetComplete, playCelebration } = useSound()
+const { playTimerComplete, playSetComplete, playCelebration, playCountdownTick } = useSound()
 const { fireCelebrationBurst } = useConfetti()
 
 // Modais locais
@@ -115,8 +115,14 @@ function syncInputWithCurrentSet() {
   }
 }
 
+// Rastreamento dos segundos para contagem regressiva sonora (3, 2, 1) sem disparos duplicados
+const lastRestCountdownSecond = ref<number | null>(null)
+const lastExerciseCountdownSecond = ref<number | null>(null)
+
 // Sincroniza sempre que a série ou exercício mudar
 watch([currentExerciseIndex, currentSetIndex], () => {
+  lastRestCountdownSecond.value = null
+  lastExerciseCountdownSecond.value = null
   syncInputWithCurrentSet()
 })
 
@@ -159,9 +165,31 @@ const nextSetLabel = computed(() => {
   return 'Próximo: Conclusão do Treino'
 })
 
-// Dispara som e avança para a próxima série ao zerar o descanso
+// Dispara aviso nos 3 segundos finais do descanso e avança para a próxima série ao zerar
 watch(restRemainingSeconds, (sec, oldSec) => {
-  if (oldSec > 0 && sec === 0 && restEndsAt.value !== null) {
+  // Se o descanso não estiver ativo ou foi cancelado/avançado
+  if (!restEndsAt.value) {
+    lastRestCountdownSecond.value = null
+    return
+  }
+
+  // Reseta se o tempo for maior que 3s (ex: clique em +30s)
+  if (sec > 3) {
+    lastRestCountdownSecond.value = null
+    return
+  }
+
+  // Sinal de contagem regressiva nos 3, 2, 1 segundos finais
+  if (sec > 0 && sec <= 3 && lastRestCountdownSecond.value !== sec) {
+    lastRestCountdownSecond.value = sec
+    if (preferencesStore.preferences.soundEnabled) {
+      playCountdownTick(preferencesStore.preferences.vibrationEnabled)
+    }
+  }
+
+  // Finalização do descanso ao atingir 0 segundos
+  if (oldSec > 0 && sec === 0) {
+    lastRestCountdownSecond.value = null
     if (preferencesStore.preferences.soundEnabled) {
       playTimerComplete()
     }
@@ -175,9 +203,31 @@ watch(restRemainingSeconds, (sec, oldSec) => {
   }
 })
 
-// Dispara som ao zerar o cronômetro do exercício por tempo
+// Dispara aviso nos 3 segundos finais da isometria e sinal de conclusão ao zerar
 watch(exerciseRemainingSeconds, (sec, oldSec) => {
+  // Se o timer de exercício foi pausado/cancelado ou não está ativo
+  if (!exerciseEndsAt.value) {
+    lastExerciseCountdownSecond.value = null
+    return
+  }
+
+  // Reseta se o tempo for maior que 3s
+  if (sec > 3) {
+    lastExerciseCountdownSecond.value = null
+    return
+  }
+
+  // Sinal de contagem regressiva nos 3, 2, 1 segundos finais
+  if (sec > 0 && sec <= 3 && lastExerciseCountdownSecond.value !== sec) {
+    lastExerciseCountdownSecond.value = sec
+    if (preferencesStore.preferences.soundEnabled) {
+      playCountdownTick(preferencesStore.preferences.vibrationEnabled)
+    }
+  }
+
+  // Finalização ao zerar o cronômetro do exercício por tempo
   if (oldSec > 0 && sec === 0) {
+    lastExerciseCountdownSecond.value = null
     if (preferencesStore.preferences.soundEnabled) {
       playTimerComplete()
     }

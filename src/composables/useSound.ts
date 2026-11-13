@@ -2,13 +2,31 @@ interface CustomAudioWindow extends Window {
   webkitAudioContext?: typeof AudioContext
 }
 
+let sharedAudioCtx: AudioContext | null = null
+
+function getAudioContext(): AudioContext | null {
+  try {
+    const customWindow = window as CustomAudioWindow
+    const AudioCtx = window.AudioContext || customWindow.webkitAudioContext
+    if (!AudioCtx) return null
+
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new AudioCtx()
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {})
+    }
+    return sharedAudioCtx
+  } catch {
+    return null
+  }
+}
+
 export function useSound() {
   function playBeep(frequency = 587.33, duration = 0.15, type: OscillatorType = 'sine') {
     try {
-      const customWindow = window as CustomAudioWindow
-      const AudioCtx = window.AudioContext || customWindow.webkitAudioContext
-      if (!AudioCtx) return
-      const ctx = new AudioCtx()
+      const ctx = getAudioContext()
+      if (!ctx) return
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
 
@@ -24,6 +42,19 @@ export function useSound() {
       osc.stop(ctx.currentTime + duration)
     } catch {
       // Falha silenciosa permitida caso o navegador bloqueie áudio antes de interação
+    }
+  }
+
+  function playCountdownTick(vibrate = true) {
+    // Tom curto e nítido de aviso para contagem regressiva (3, 2, 1)
+    playBeep(700, 0.08, 'sine')
+
+    if (vibrate && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(40)
+      } catch {
+        // Ignora
+      }
     }
   }
 
@@ -72,6 +103,7 @@ export function useSound() {
   }
 
   return {
+    playCountdownTick,
     playTimerComplete,
     playSetComplete,
     playCelebration,
