@@ -15,6 +15,7 @@ import {
 import { EXERCISE_CATALOG } from '@/data/exercises'
 import { useSessionsStore } from '@/stores/sessionsStore'
 import { usePreferencesStore } from '@/stores/preferencesStore'
+import { useChipScrollCenter } from '@/composables/useChipScrollCenter'
 import type { ExerciseCatalogItem, Equipment } from '@/types/domain'
 
 const sessionsStore = useSessionsStore()
@@ -25,6 +26,11 @@ const searchQuery = ref('')
 const selectedMuscle = ref('todos')
 const selectedLevel = ref('todos')
 const selectedEquipment = ref('todos')
+
+const muscleChipsRef = ref<HTMLElement | null>(null)
+const levelChipsRef = ref<HTMLElement | null>(null)
+const equipmentChipsRef = ref<HTMLElement | null>(null)
+const { centerChip } = useChipScrollCenter()
 
 // Modal de detalhes
 const showDetailModal = ref(false)
@@ -121,6 +127,22 @@ function handleSelectVariation(variation: ExerciseCatalogItem) {
   selectedExercise.value = variation
 }
 
+const filterStateMap = {
+  muscle: { state: selectedMuscle, container: muscleChipsRef },
+  level: { state: selectedLevel, container: levelChipsRef },
+  equipment: { state: selectedEquipment, container: equipmentChipsRef },
+}
+
+function selectFilter(
+  kind: keyof typeof filterStateMap,
+  id: string,
+  event: MouseEvent
+) {
+  const entry = filterStateMap[kind]
+  entry.state.value = id
+  void centerChip(entry.container, event)
+}
+
 function clearFilters() {
   searchQuery.value = ''
   selectedMuscle.value = 'todos'
@@ -152,13 +174,16 @@ function clearFilters() {
           <div class="font-eyebrow text-[10px] text-ink-subtle uppercase mb-1.5 font-bold tracking-wider">
             Grupo Muscular:
           </div>
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          <div
+            ref="muscleChipsRef"
+            class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
+          >
             <AppChip
               v-for="filter in muscleFilters"
               :key="filter.id"
               :label="filter.label"
               :selected="selectedMuscle === filter.id"
-              @click="selectedMuscle = filter.id"
+              @click="selectFilter('muscle', filter.id, $event)"
             />
           </div>
         </div>
@@ -168,13 +193,16 @@ function clearFilters() {
           <div class="font-eyebrow text-[10px] text-ink-subtle uppercase mb-1.5 font-bold tracking-wider">
             Nível:
           </div>
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          <div
+            ref="levelChipsRef"
+            class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
+          >
             <AppChip
               v-for="lvl in levelFilters"
               :key="lvl.id"
               :label="lvl.label"
               :selected="selectedLevel === lvl.id"
-              @click="selectedLevel = lvl.id"
+              @click="selectFilter('level', lvl.id, $event)"
             />
           </div>
         </div>
@@ -184,13 +212,16 @@ function clearFilters() {
           <div class="font-eyebrow text-[10px] text-ink-subtle uppercase mb-1.5 font-bold tracking-wider">
             Equipamento:
           </div>
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          <div
+            ref="equipmentChipsRef"
+            class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
+          >
             <AppChip
               v-for="eq in equipmentFilters"
               :key="eq.id"
               :label="eq.label"
               :selected="selectedEquipment === eq.id"
-              @click="selectedEquipment = eq.id"
+              @click="selectFilter('equipment', eq.id, $event)"
             />
           </div>
         </div>

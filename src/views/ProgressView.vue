@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   AppCard,
+  AppChip,
   AppEmptyState,
   AppPageHeader,
   WeeklyGoalCard,
@@ -15,6 +16,7 @@ import {
 import { useAuthStore } from '@/stores/authStore'
 import { useSessionsStore } from '@/stores/sessionsStore'
 import { usePreferencesStore } from '@/stores/preferencesStore'
+import { useChipScrollCenter } from '@/composables/useChipScrollCenter'
 import { EXERCISE_CATALOG } from '@/data/exercises'
 import type { Session, ExerciseCatalogItem } from '@/types/domain'
 
@@ -29,6 +31,7 @@ const showDetailModal = ref(false)
 
 // Exercício selecionado para evolução
 const selectedEvolutionExerciseId = ref<string>('pushup-standard')
+const chipsContainerRef = ref<HTMLElement | null>(null)
 
 onMounted(() => {
   sessionsStore.load()
@@ -105,6 +108,13 @@ const selectedExercisePR = computed(() => {
 const selectedExerciseCatalogItem = computed(() => {
   return EXERCISE_CATALOG.find((e) => e.id === selectedEvolutionExerciseId.value)
 })
+
+const { centerChip } = useChipScrollCenter()
+
+function selectEvolutionExercise(exerciseId: string, event: MouseEvent) {
+  selectedEvolutionExerciseId.value = exerciseId
+  void centerChip(chipsContainerRef, event)
+}
 
 function openSessionDetail(session: Session) {
   selectedSession.value = session
@@ -223,19 +233,17 @@ function calculateSessionDuration(session: Session): string {
       <AppCard title="Evolução por Exercício" eyebrow="Melhor Marca em Cada Sessão" dot-color="primary">
         <div class="space-y-4">
           <!-- Exercise Selector Chips -->
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            <button
+          <div
+            ref="chipsContainerRef"
+            class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
+          >
+            <AppChip
               v-for="ex in performedExercises"
               :key="ex.id"
-              type="button"
-              class="px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
-              :class="selectedEvolutionExerciseId === ex.id
-                ? 'bg-primary-container text-on-primary border-border-primary shadow-[0_2px_0_0_#111111]'
-                : 'bg-surface text-ink border-border-grid hover:bg-bg-alternate'"
-              @click="selectedEvolutionExerciseId = ex.id"
-            >
-              {{ ex.name }}
-            </button>
+              :label="ex.name"
+              :selected="selectedEvolutionExerciseId === ex.id"
+              @click="selectEvolutionExercise(ex.id, $event)"
+            />
           </div>
 
           <!-- PR Highlight -->
