@@ -1,10 +1,26 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { DOMAIN_LIMITS } from '@/constants/domain'
 import { StorageService } from '@/services/storageService'
 import { auth } from '@/services/firebase'
 import { SyncService } from '@/services/syncService'
 import { PRESET_WORKOUTS } from '@/data/presetWorkouts'
 import type { Workout, WorkoutItem } from '@/types/domain'
+
+function buildDuplicatedName(baseName: string, suffix: string): string {
+  const maxLen = DOMAIN_LIMITS.WORKOUT_NAME.MAX_LENGTH
+  const full = `${baseName}${suffix}`
+  if (full.length <= maxLen) return full
+  const maxBaseLen = Math.max(0, maxLen - suffix.length)
+  return `${baseName.slice(0, maxBaseLen).trimEnd()}${suffix}`.slice(0, maxLen)
+}
+
+function buildCopiedPresetName(presetName: string): string {
+  const maxLen = DOMAIN_LIMITS.WORKOUT_NAME.MAX_LENGTH
+  const withSuffix = `${presetName} (Meu Treino)`
+  if (withSuffix.length <= maxLen) return withSuffix
+  return presetName.slice(0, maxLen)
+}
 
 export const useWorkoutsStore = defineStore('workouts', () => {
   const workouts = ref<Workout[]>([])
@@ -20,8 +36,8 @@ export const useWorkoutsStore = defineStore('workouts', () => {
     isLoaded.value = true
   }
 
-  function persist() {
-    StorageService.saveWorkouts(workouts.value)
+  function persist(): boolean {
+    return StorageService.saveWorkouts(workouts.value)
   }
 
   function getWorkoutById(id: string): Workout | undefined {
@@ -85,7 +101,7 @@ export const useWorkoutsStore = defineStore('workouts', () => {
     const duplicate: Workout = {
       ...original,
       id: `workout-${Date.now()}`,
-      name: `${original.name} (Cópia)`,
+      name: buildDuplicatedName(original.name, ' (Cópia)'),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       items: original.items.map((it) => ({
@@ -95,7 +111,10 @@ export const useWorkoutsStore = defineStore('workouts', () => {
     }
 
     workouts.value.push(duplicate)
-    persist()
+    if (!persist()) {
+      workouts.value.pop()
+      return null
+    }
     if (auth?.currentUser?.uid) {
       SyncService.syncWorkout(auth.currentUser.uid, duplicate)
     }
@@ -109,7 +128,7 @@ export const useWorkoutsStore = defineStore('workouts', () => {
     const copy: Workout = {
       ...preset,
       id: `workout-${Date.now()}`,
-      name: `${preset.name} (Meu Treino)`,
+      name: buildCopiedPresetName(preset.name),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       items: preset.items.map((it) => ({
@@ -119,7 +138,10 @@ export const useWorkoutsStore = defineStore('workouts', () => {
     }
 
     workouts.value.push(copy)
-    persist()
+    if (!persist()) {
+      workouts.value.pop()
+      return null
+    }
     if (auth?.currentUser?.uid) {
       SyncService.syncWorkout(auth.currentUser.uid, copy)
     }
