@@ -4,7 +4,7 @@ import { StorageService } from '@/services/storageService'
 import { auth } from '@/services/firebase'
 import { SyncService } from '@/services/syncService'
 import { EXERCISE_CATALOG } from '@/data/exercises'
-import { PROGRESSION_RULES } from '@/constants/domain'
+import { DOMAIN_LIMITS, PROGRESSION_RULES } from '@/constants/domain'
 import type {
   Session,
   Workout,
@@ -419,17 +419,24 @@ export const useSessionsStore = defineStore('sessions', () => {
 
     const catalog = EXERCISE_CATALOG.find((e) => e.id === exerciseId)
     const measurementType: MeasurementType = catalog ? catalog.measurementType : 'reps'
+    const maxTarget =
+      measurementType === 'reps'
+        ? DOMAIN_LIMITS.REPS.MAX
+        : DOMAIN_LIMITS.DURATION_SECONDS.MAX
+    if (item.target >= maxTarget) return null
+
     const increment =
       measurementType === 'reps'
         ? PROGRESSION_RULES.REP_INCREMENT
         : PROGRESSION_RULES.DURATION_INCREMENT_SECONDS
+    const suggestedTarget = Math.min(item.target + increment, maxTarget)
 
     return {
       exerciseId,
       exerciseName: catalog?.name || 'Exercício',
       measurementType,
       currentTarget: item.target,
-      suggestedTarget: item.target + increment,
+      suggestedTarget,
       reason: `Você completou todas as séries com sucesso nas 2 últimas sessões!`,
     }
   }

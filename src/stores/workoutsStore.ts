@@ -51,10 +51,18 @@ export const useWorkoutsStore = defineStore('workouts', () => {
     if (workout.id) {
       const index = workouts.value.findIndex((w) => w.id === workout.id)
       if (index > -1) {
+        const previousItems = workouts.value[index].items
+        const updatedItems = workout.items.map((item) => {
+          const prevItem = previousItems.find((prev) => prev.id === item.id)
+          if (prevItem && prevItem.target !== item.target) {
+            return { ...item, suggestionDismissedAt: now }
+          }
+          return item
+        })
         workouts.value[index] = {
           ...workouts.value[index],
           name: workout.name,
-          items: workout.items,
+          items: updatedItems,
           updatedAt: now,
         }
         saved = workouts.value[index]
@@ -153,8 +161,10 @@ export const useWorkoutsStore = defineStore('workouts', () => {
     if (!workout) return
     const item = workout.items.find((i) => i.exerciseId === exerciseId)
     if (item) {
+      const now = new Date().toISOString()
       item.target = newTarget
-      workout.updatedAt = new Date().toISOString()
+      item.suggestionDismissedAt = now
+      workout.updatedAt = now
       persist()
       if (auth?.currentUser?.uid) {
         SyncService.syncWorkout(auth.currentUser.uid, workout)

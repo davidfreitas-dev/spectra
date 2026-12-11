@@ -114,9 +114,11 @@ function getScheduledDays(workoutId: string): string[] {
   return days
 }
 
-// Sugestões de progressão para o treino selecionado
+// Sugestões de progressão para o treino selecionado (apenas treinos do usuário)
 const currentSuggestions = computed<ProgressionSuggestion[]>(() => {
   if (!workoutForSummary.value) return []
+  const isUserWorkout = workoutsStore.workouts.some((w) => w.id === workoutForSummary.value?.id)
+  if (!isUserWorkout) return []
   return sessionsStore.getWorkoutSuggestions(workoutForSummary.value)
 })
 
